@@ -1,6 +1,6 @@
 import { readFile, writeFile, rename, rm } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
-import { renderBento } from './bento-report.mjs'
+import { createHash, randomUUID } from 'node:crypto'
+import { renderWebsiteReport, reportTitle } from './bento-report.mjs'
 import { reportChecks } from './analysis.mjs'
 import { computeReadiness } from './readiness.mjs'
 
@@ -96,8 +96,12 @@ export async function renderReport(result, templatePath) {
     ? { ...result.scoring, ai: computeReadiness(result, result.analysis) }
     : result.scoring
   statusCounts(checks)
-  const content = renderBento(result, checks, scoring, { esc: escapeHtml, link, explain })
-  return template.replace('{{CONTENT}}', () => content)
+  const content = renderWebsiteReport(result, checks, scoring, { esc: escapeHtml, link, explain })
+  const controls = /<script id="report-controls">([\s\S]*?)<\/script>/u.exec(template)?.[1]
+  if (controls === undefined) throw new Error('报告模板缺少交互脚本')
+  const scriptHash = createHash('sha256').update(controls.replace(/\r\n?/gu, '\n')).digest('base64')
+  const slots = { SCRIPT_HASH: scriptHash, TITLE: escapeHtml(reportTitle(result)), CONTENT: content }
+  return template.replace(/\{\{(SCRIPT_HASH|TITLE|CONTENT)\}\}/gu, (_, key) => slots[key])
 }
 
 export async function writeAtomic(path, content) {

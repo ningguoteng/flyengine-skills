@@ -10,7 +10,7 @@ import { llmsEvidence, contentChecks } from './content.mjs'
 import { consolidateChecks } from './consolidate.mjs'
 import { experienceChecks } from './experience.mjs'
 
-export const VERSION = '0.10.1'
+export const VERSION = '0.13.0'
 export const UNAVAILABLE = [
   '浏览器渲染、电脑与手机截图、遮挡与移动适配',
   'Core Web Vitals 与真实用户性能数据',
@@ -85,7 +85,7 @@ export async function auditWebsite(input, options = {}) {
   const pages = [page]
   const checks = pageChecks(page)
   const root = new URL(response.finalUrl).origin
-  progress('正在检查 robots.txt、Sitemap 和 llms.txt')
+  progress('正在检查 robots.txt、Sitemap、llms.txt 和 llms-full.txt')
   const httpEntry = new URL(url)
   let probe
   if (httpEntry.protocol === 'https:' && httpEntry.port) {
@@ -96,9 +96,10 @@ export async function auditWebsite(input, options = {}) {
   } else {
     probe = Promise.resolve(response)
   }
-  const [robots, llms, httpProbe] = await Promise.all([
+  const [robots, llms, llmsFull, httpProbe] = await Promise.all([
     fetchDocument(`${root}/robots.txt`, requestOptions),
     fetchDocument(`${root}/llms.txt`, requestOptions),
+    fetchDocument(`${root}/llms-full.txt`, requestOptions),
     probe,
   ])
   const declarations = robots.status === 200 && !isHtml(robots)
@@ -129,7 +130,8 @@ export async function auditWebsite(input, options = {}) {
   checks.push(...staticChecks(page))
   checks.push(...experienceChecks(page))
   const llmsContent = llmsEvidence(llms)
-  checks.push(...contentChecks(page, llmsContent))
+  const llmsFullContent = llmsEvidence(llmsFull, 'full')
+  checks.push(...contentChecks(page, llmsContent, llmsFullContent))
   const consolidated = consolidateChecks(checks)
   const counts = { pass: 0, issue: 0, advice: 0, unverified: 0 }
   for (const check of consolidated) counts[check.status] += 1
@@ -150,8 +152,11 @@ export async function auditWebsite(input, options = {}) {
     },
     counts,
     pages,
-    files: Object.fromEntries(Object.entries({ robots, sitemap, llms }).map(([key, value]) => [key, {
-      ...summarizeResponse(value), text: value.text.slice(0, 30000), textTruncated: value.text.length > 30000,
+    files: Object.fromEntries(Object.entries({ robots, sitemap, llms, llmsFull }).map(([key, value]) => [key, {
+      ...summarizeResponse(value),
+      text: key === 'llmsFull' && !llmsFullContent.readable ? '' : value.text.slice(0, 30000),
+      textTruncated: key === 'llmsFull' && !llmsFullContent.readable ? false : value.text.length > 30000,
+      ...(key === 'llmsFull' ? { textOmitted: !llmsFullContent.readable } : {}),
     }])),
     presentationVersion: 'consolidated-v1',
     observations: checks,

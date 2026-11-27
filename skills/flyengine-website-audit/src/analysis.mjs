@@ -118,6 +118,63 @@ export function validateAnalysis(result, input) {
     }
   }
   const normalized = { schemaVersion: 1, resultId: result.id, summary, items }
+  if (input.headline !== undefined) {
+    const headline = text(input.headline, 'headline', 160)
+    if (/[\r\n]/u.test(headline)) throw new Error('一句话结论需要单行文本')
+    normalized.headline = headline
+  }
+  if (input.tasks !== undefined) {
+    if (!Array.isArray(input.tasks) || input.tasks.length > 12) {
+      throw new Error('整改任务需要最多十二项的数组')
+    }
+    const statusById = new Map(items.map(item => [item.checkId, item.status]))
+    const used = new Set()
+    normalized.tasks = input.tasks.map(task => {
+      if (!task || !['fix', 'verify', 'improve', 'optional'].includes(task.priority)) {
+        throw new Error('整改任务需要有效优先级')
+      }
+      if (!Array.isArray(task.checkIds) || !task.checkIds.length || task.checkIds.length > 12
+        || task.checkIds.some(id => !statusById.has(id)) || new Set(task.checkIds).size !== task.checkIds.length) {
+        throw new Error('整改任务需要引用本次一至十二条不同的检查')
+      }
+      const actionable = task.checkIds.filter(id => ['issue', 'advice'].includes(statusById.get(id)))
+      const relevant = task.priority === 'verify'
+        ? task.checkIds.filter(id => statusById.get(id) !== 'pass')
+        : actionable
+      if (!relevant.length || relevant.some(id => used.has(id))) {
+        throw new Error('整改任务需要有可处理或待核查的检查，同一事项不得重复交办')
+      }
+      relevant.forEach(id => used.add(id))
+      return {
+        priority: task.priority,
+        checkIds: task.checkIds,
+        title: text(task.title, '任务标题', 120),
+        finding: text(task.finding, '任务发现', 600),
+        impact: text(task.impact, '任务影响', 600),
+        action: text(task.action, '任务建议', 800),
+        owner: text(task.owner, '建议执行角色', 80),
+        acceptance: text(task.acceptance, '任务完成标准', 800),
+      }
+    })
+  }
+  if (input.overview !== undefined) {
+    const keys = ['access', 'content', 'identity', 'action']
+    if (!input.overview || typeof input.overview !== 'object' || Array.isArray(input.overview)
+      || Object.keys(input.overview).some(key => !keys.includes(key))) {
+      throw new Error('报告概览包含无效栏目')
+    }
+    normalized.overview = Object.fromEntries(Object.entries(input.overview).map(([key, entry]) => {
+      if (!entry || !Array.isArray(entry.checkIds) || !entry.checkIds.length || entry.checkIds.length > 8
+        || entry.checkIds.some(id => !seen.has(id))) {
+        throw new Error('报告概览需要引用本次一至八条检查')
+      }
+      return [key, {
+        title: text(entry.title, '概览结论', 90),
+        finding: text(entry.finding, '概览说明', 240),
+        checkIds: entry.checkIds,
+      }]
+    }))
+  }
   if (input.priorityIds !== undefined) {
     if (!Array.isArray(input.priorityIds) || input.priorityIds.length > 5 || new Set(input.priorityIds).size !== input.priorityIds.length) {
       throw new Error('priorityIds 需要最多五个不重复的检查编号')
@@ -160,7 +217,7 @@ export function validateAnalysis(result, input) {
     const allowed = new Set([result.inputUrl, ...result.pages.map(page => page.finalUrl), ...result.pages.flatMap(page => page.parsed?.links?.map(link => link.url) ?? []), ...result.pages.flatMap(page => page.parsed?.contentEvidence?.links?.filter(link => link.kind === 'web').map(link => link.target) ?? [])])
     for (const check of result.checks) {
       if (check.id === 'T-CONTENT') {
-        for (const link of check.evidence?.llms?.links ?? []) {
+        for (const link of [...(check.evidence?.llms?.links ?? []), ...(check.evidence?.llmsFull?.links ?? [])]) {
           allowed.add(link.url)
         }
       }

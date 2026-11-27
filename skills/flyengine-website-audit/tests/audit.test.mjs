@@ -23,7 +23,7 @@ import { consolidateChecks } from '../src/consolidate.mjs'
 import { experienceFacts, experienceChecks } from '../src/experience.mjs'
 import { renderReport } from '../src/report.mjs'
 
-test('K report preserves all statuses and consolidated groups, handles missing scores and empty reports', async () => {
+test('Website report preserves all statuses, handles missing scores and empty reports', async () => {
   const template = fileURLToPath(new URL('../assets/report.html', import.meta.url))
   const result = {
     schemaVersion: 1,
@@ -41,18 +41,30 @@ test('K report preserves all statuses and consolidated groups, handles missing s
     coverage: { unavailable: ['浏览器未实测'] },
   }
   const html = await renderReport(result, template)
-  assert.equal((html.match(/<details class="item /gu) ?? []).length, 4)
-  assert.ok(html.includes('待处理 1，建议 1，暂未验证 1'))
-  assert.ok(html.includes('结构化数据</h3>'))
-  assert.ok(html.includes('抓取与索引</h3>'))
-  assert.ok(html.includes('其他检查</h3>'))
-  assert.ok(html.includes('待完整检测'))
+  assert.equal((html.match(/<details class="record /gu) ?? []).length, 4)
+  assert.ok(html.includes('1 项通过 · 1 项需处理 · 1 项建议改善 · 1 项未验证'))
+  assert.ok(html.includes('结构化数据</span>'))
+  assert.ok(html.includes('未知编号仍保留'))
+  assert.ok(html.includes('网站未能正常访问，本次未生成评分'))
+  assert.ok(!html.includes('待完整检测'))
+  assert.ok(!html.includes('网站综合分'))
   assert.ok(!html.includes('AI 首页准备度五维评分雷达'))
   assert.ok(!html.includes('无致命问题'))
   assert.ok(!html.includes('NaN'))
   const empty = await renderReport({ ...result, checks: [] }, template)
   assert.ok(!/NaN|Infinity|undefined/u.test(empty))
-  assert.ok(empty.includes('当前没有可确认的优先改善项'))
+  assert.ok(empty.includes('共 0 项检查'))
+  const page = { status: 200, parsed: { text: '首页正文' } }
+  const collected = await renderReport({ ...result, pages: [page] }, template)
+  assert.ok(collected.includes('采集已完成，等待分析后生成评分'))
+  const analysis = { schemaVersion: 1, resultId: result.id, summary: '用于验证无法评分的原因说明。', items: [] }
+  const readiness = { siteType: 'unknown', access: 'limited', finding: '页面访问受限。', evidence: [{ path: '/pages/0/status' }], criteria: [] }
+  const limited = await renderReport({ ...result, checks: [], pages: [page], analysis: { ...analysis, readiness } }, template)
+  assert.ok(limited.includes('页面访问受限，本次未生成评分'))
+  const insufficient = await renderReport({ ...result, checks: [], pages: [{ status: 200, parsed: { text: '' } }], analysis }, template)
+  assert.ok(insufficient.includes('本次获取的页面内容不足，未生成评分'))
+  const incomplete = await renderReport({ ...result, checks: [], pages: [page], analysis }, template)
+  assert.ok(incomplete.includes('部分评分维度依据不足，本次未生成评分'))
 })
 
 test('experience facts distinguish declared script behavior, UTF-8 document size and inline style sources', () => {
@@ -461,6 +473,18 @@ test('complete candidate workflow saves content analysis, llms draft, ordered su
     schemaVersion: 1, resultId: result.id, summary: '本次是程序链路测试，内容已提取，建议确认企业资料后完善导航。',
     items: result.checks.map((check, index) => ({ checkId: check.id, title: check.title, status: 'unverified', needsChange: null, finding: '本机样例用于验证保存链路，不代表真实模型评价。', recommendation: '', evidence: [{ path: `/checks/${index}/evidence` }] })),
     readiness: { siteType: 'enterprise', access: 'content', finding: '样例含服务说明，非验证码页。', evidence: [{ path: '/pages/0/parsed/text' }], criteria: READINESS_RULES.filter(rule => rule.source === 'model').map(rule => ({ id: rule.id, status: 'met', finding: '仅用于检验固定评分计算的受控输入。', evidence: [{ path: '/pages/0/parsed/text' }] })) },
+    headline: '首页能读到服务信息，建议补充导航说明。',
+    overview: { content: { title: '服务方向明确', finding: '首页已介绍机械咨询服务。', checkIds: ['C-DECISION'] } },
+    tasks: [{
+      priority: 'improve',
+      checkIds: ['T-CONTENT', 'C-DECISION'],
+      title: '统一首页与公开导航的服务介绍',
+      finding: '两处说明可以一起更新。',
+      impact: '访客更容易了解适用范围。',
+      action: '核对资料后同步补充服务说明。',
+      owner: '网站维护人员',
+      acceptance: '首页和导航使用一致的服务说明。',
+    }],
     priorityIds: ['T-CONTENT', 'C-DECISION'],
   }
   for (const id of analysis.priorityIds) {
@@ -484,13 +508,40 @@ test('complete candidate workflow saves content analysis, llms draft, ordered su
   assert.equal(scorePresentation(saved.scoring, 'website').ready, false)
   assert.equal(await readFile(rawReceipt.jsonPath, 'utf8'), rawText)
   const html = await readFile(receipt.htmlPath, 'utf8')
-  assert.ok(html.includes('不是实际 AI 收录率或引用概率'))
+  assert.ok(html.includes('查看评分依据'))
+  assert.ok(html.includes('id="check-toggle"'))
+  assert.ok(!html.includes('AI 首页准备度分项'))
   assert.ok(html.includes('查看 llms.txt 草稿'))
-  assert.ok(html.indexOf('AI 内容导航与采用建议</h4>') < html.indexOf('客户决策信息与信任表达</h4>'))
+  assert.ok(html.includes(analysis.headline))
+  assert.ok(html.includes(analysis.summary))
+  const revised = structuredClone(saved)
+  revised.analysis.summary = '第一段说明。\n\n第二段说明。'
+  revised.analysis.tasks[0].checkIds = ['T-CONTENT']
+  revised.analysis.tasks.push({ ...revised.analysis.tasks[0], checkIds: ['C-DECISION'] })
+  const revisedHtml = await renderReport(revised, fileURLToPath(new URL('../assets/report.html', import.meta.url)))
+  assert.ok(revisedHtml.includes('<p>第一段说明。</p><p>第二段说明。</p>'))
+  assert.deepEqual([...revisedHtml.matchAll(/<details class="tech"( open)?>/gu)].map(match => Boolean(match[1])), [true, false])
+  assert.ok(html.includes('统一首页与公开导航的服务介绍'))
+  assert.ok(html.includes('首页和导航使用一致的服务说明'))
+  assert.ok(html.includes('服务方向明确'))
+  assert.ok(!html.includes('/pages/0/parsed/text'))
+  assert.deepEqual(saved.analysis.tasks[0].checkIds, ['T-CONTENT', 'C-DECISION'])
+  assert.throws(() => validateAnalysis(result, {
+    ...analysis,
+    tasks: [{ ...analysis.tasks[0], checkIds: ['unknown-check'] }],
+  }), /引用本次/)
+  assert.throws(() => validateAnalysis(result, {
+    ...analysis,
+    tasks: [analysis.tasks[0], analysis.tasks[0]],
+  }), /重复交办/)
+  const taskCard = html.match(/<article class="task" id="task-1".*?<\/article>/su)?.[0]
+  assert.ok(taskCard?.includes('AI 内容导航与采用建议'))
+  assert.ok(taskCard?.includes('客户决策信息与信任表达'))
+  assert.equal((html.match(/<article class="task"/gu) ?? []).length, 1)
   assert.ok((await readFile(join(dirname(receipt.jsonPath), 'llms-suggested.txt'), 'utf8')).includes('# 样例企业'))
   await execute(process.execPath, [cli, 'render', receipt.jsonPath])
   assert.equal(await readFile(receipt.htmlPath, 'utf8'), html)
-  assert.deepEqual([...new Set(visited)].sort(), ['/', '/llms.txt', '/robots.txt', '/sitemap.xml'])
+  assert.deepEqual([...new Set(visited)].sort(), ['/', '/llms-full.txt', '/llms.txt', '/robots.txt', '/sitemap.xml'])
 })
 
 test('CLI saves model analysis as a new version and renders model text using existing template', async context => {
@@ -537,7 +588,7 @@ test('CLI saves model analysis as a new version and renders model text using exi
   assert.deepEqual(saved.checks, result.checks)
   assert.deepEqual(saved.analysis, validateAnalysis(result, analysis))
   const html = await readFile(receipt.htmlPath, 'utf8')
-  assert.ok(html.includes('AI 分析报告'))
+  assert.ok(html.includes('本次结论'))
   assert.ok(html.includes(analysis.summary))
   assert.ok(html.includes(analysis.items[0].finding))
   assert.ok(html.includes(analysis.items[1].recommendation))
@@ -697,16 +748,18 @@ test('CLI produces portable HTML and evidence JSON, and safely renders hostile p
   const originalHtml = await readFile(receipt.htmlPath, 'utf8')
   await execute(process.execPath, [cli, 'render', receipt.jsonPath])
   assert.equal(await readFile(receipt.htmlPath, 'utf8'), originalHtml)
-  assert.ok(originalHtml.includes('检测结果分布'))
+  assert.ok(originalHtml.includes('检查明细'))
   assert.ok(originalHtml.includes('prefers-reduced-motion'))
-  assert.ok(originalHtml.includes('网站改善建议'))
-  assert.ok(originalHtml.includes('网站综合分'))
-  assert.ok(originalHtml.includes('待完整检测'))
+  assert.ok(originalHtml.includes('查看全部'))
+  assert.ok(!originalHtml.includes('网站综合分'))
+  assert.ok(!originalHtml.includes('待完整检测'))
+  assert.ok(originalHtml.includes('采集已完成，等待分析后生成评分'))
+  assert.ok(originalHtml.includes('本报告基于网站首页及相关公开配置文件生成'))
   assert.ok(originalHtml.includes('关键词与首页主题表达'))
   assert.ok(!originalHtml.includes('其中有重复条目'))
   assert.ok(!originalHtml.includes('&quot;elapsedMs&quot;'))
   assert.ok(!originalHtml.includes('<pre>'))
-  assert.ok(!/<(?:script|link)\b/i.test(originalHtml))
+  assert.ok(!/<link\b|<script[^>]+src=/i.test(originalHtml))
   const attack = '<img src=x onerror=alert(1)> $& <script>alert(1)</script>'
   result.checks[0].id = 'TEST'
   result.checks[0].title = attack
@@ -720,6 +773,10 @@ test('CLI produces portable HTML and evidence JSON, and safely renders hostile p
   assert.ok(!html.includes('href="javascript:'))
   assert.ok(!html.includes('{{CONTENT}}'))
   assert.ok(html.includes('Content-Security-Policy'))
+  const script = /<script id="report-controls">([\s\S]*?)<\/script>/u.exec(html)?.[1]
+  assert.ok(script)
+  const { createHash } = await import('node:crypto')
+  assert.ok(html.includes(`sha256-${createHash('sha256').update(script).digest('base64')}`))
   assert.ok(html.includes('$&amp;'))
 })
 
@@ -732,7 +789,7 @@ test('a rejected target still produces a report with unverified dependent checks
   assert.equal(result.coverage.parsedPages, 0)
   assert.equal(result.counts.pass, 0)
   assert.ok(result.counts.unverified >= 4)
-  assert.ok((await readFile(receipt.htmlPath, 'utf8')).includes('暂未验证'))
+  assert.ok((await readFile(receipt.htmlPath, 'utf8')).includes('未验证'))
 })
 
 test('validates page limits and missing output before any requests', async () => {
@@ -763,3 +820,100 @@ test('missing and excessive keywords remain shallow advice without inventing ran
   }
 })
 
+
+
+test('llms full evidence accepts plain text, rejects empty or HTML responses and records bounded sampling', () => {
+  const response = { status: 200, headers: {}, finalUrl: 'https://example.com/llms-full.txt', text: 'Product details without a heading.\n[Guide](/guide)' }
+  const full = llmsEvidence(response, 'full')
+  assert.equal(full.kind, 'full')
+  assert.equal(full.readable, true)
+  assert.equal(full.headings.length, 0)
+  assert.equal(full.links[0].url, 'https://example.com/guide')
+  assert.equal(llmsEvidence({ ...response, text: '  ' }, 'full').readable, false)
+  assert.equal(llmsEvidence({ ...response, text: '<html>Error</html>' }, 'full').readable, false)
+  assert.equal(llmsEvidence({ ...response, status: 404 }, 'full').readable, false)
+  assert.equal(llmsEvidence({ ...response, error: 'timeout' }, 'full').error, 'timeout')
+  const large = llmsEvidence({ ...response, text: 'x'.repeat(31000) }, 'full')
+  assert.equal(large.textLength, 31000)
+  assert.equal(large.inspectedLength, 30000)
+  assert.equal(large.textTruncated, true)
+  assert.equal(large.truncated, true)
+  assert.equal(large.excerpt.length, 6000)
+})
+
+test('CLI collects optional llms-full into one navigation check without following links, and bounds invalid or oversized files', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'website-llms-full-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  let scenario = 'valid'
+  const visited = []
+  const url = await fixture(context, (request, response) => {
+    visited.push(request.url)
+    if (request.url === '/') {
+      response.writeHead(200, { 'content-type': 'text/html' })
+      response.end('<html><head><title>Company</title></head><body><main>Product services and contact information.</main></body></html>')
+      return
+    }
+    if (request.url === '/llms-full.txt') {
+      if (scenario === 'missing') {
+        response.writeHead(404)
+        response.end('missing')
+      } else if (scenario === 'html') {
+        response.writeHead(200, { 'content-type': 'text/html' })
+        response.end('<html>Not a text file</html>')
+      } else if (scenario === 'empty') {
+        response.end('  ')
+      } else if (scenario === 'large') {
+        response.end('Content. '.repeat(4000))
+      } else if (scenario === 'oversized') {
+        response.end('x'.repeat(2 * 1024 * 1024 + 1))
+      } else {
+        response.end('Company services, terms and explanations.\n[Details](/unvisited)')
+      }
+      return
+    }
+    response.writeHead(404)
+    response.end('missing')
+  })
+  for (const value of ['valid', 'missing', 'html', 'empty', 'large', 'oversized']) {
+    scenario = value
+    visited.length = 0
+    const execution = await execute(process.execPath, [cli, 'audit', url, '--output', directory, '--allow-local'])
+    const receipt = JSON.parse(execution.stdout)
+    const result = JSON.parse(await readFile(receipt.jsonPath, 'utf8'))
+    const navigation = result.checks.filter(check => check.id === 'T-CONTENT')
+    assert.equal(navigation.length, 1)
+    const full = navigation[0].evidence.llmsFull
+    assert.equal(full.kind, 'full')
+    assert.equal(full.readable, ['valid', 'large'].includes(value), value)
+    assert.ok(visited.includes('/llms-full.txt'))
+    assert.ok(!visited.includes('/unvisited'))
+    assert.ok(!result.checks.some(check => check.id.includes('FULL')))
+    if (value === 'valid') {
+      assert.ok(result.files.llmsFull.text.includes('Company services'))
+      const analysis = {
+        schemaVersion: 1,
+        resultId: result.id,
+        summary: 'Test optional full text evidence and draft links.',
+        items: result.checks.map((check, index) => ({ checkId: check.id, title: check.title, status: 'unverified', needsChange: null, finding: 'Test evidence only.', recommendation: '', evidence: [{ path: `/checks/${index}/evidence` }] })),
+      }
+      const item = analysis.items.find(item => item.checkId === 'T-CONTENT')
+      item.evidence = [{ path: '/files/llmsFull/text', quote: 'Company services' }]
+      item.textDraft = { content: `# Company\n[Details](${url}/unvisited)`, missingFacts: [] }
+      assert.equal(validateAnalysis(result, analysis).items.find(item => item.checkId === 'T-CONTENT').textDraft.status, 'pending-confirmation')
+      const html = await renderReport({ ...result, analysis }, fileURLToPath(new URL('../assets/report.html', import.meta.url)))
+      assert.ok(html.includes('Test evidence only.'))
+      assert.ok(!html.includes('待完整检测'))
+      assert.ok(!html.includes('网站综合分'))
+    }
+    if (value === 'large') {
+      assert.equal(result.files.llmsFull.text.length, 30000)
+      assert.equal(result.files.llmsFull.textTruncated, true)
+      assert.equal(full.textTruncated, true)
+    }
+    if (!full.readable) {
+      assert.equal(result.files.llmsFull.text, '')
+      assert.equal(result.files.llmsFull.textOmitted, true)
+    }
+    if (value === 'oversized') assert.ok(result.files.llmsFull.error)
+  }
+})

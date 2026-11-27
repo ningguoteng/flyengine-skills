@@ -10,9 +10,12 @@
 |---|---|
 | schemaVersion | 固定为数字 1 |
 | resultId | 必须等于本次 result.json 的 id |
-| summary | 总体判断，最多 1500 字符，包含实际结论及必要的范围限制 |
+| headline | 一句话结论，单行最多 160 字符。用通俗语言写本次最重要的发现或优先事项 |
+| summary | 总体判断，最多 1500 字符，用面向负责人的短段落说明关键事实及其意义，话题转换用换行分段 |
 | items | 本次 checks 中每个编号恰好出现一次，可追加 C01、C02、B01、G05。重要改善事项优先排列，最多一百项 |
-| priorityIds | 可选，最多五个不同的本次 issue/advice 编号，按价值排序；报告沿用前三张建议卡，其他保留在 JSON 与检查项 |
+| overview | 四格简报，可提供 access、content、identity、action；每格为 {title, finding, checkIds}。每格引用一至八条本次检查，缺乏依据的格子可省略 |
+| tasks | 按业务价值与执行顺序排列，最多十二条，可为空。任务字段见下 |
+| priorityIds | 可选，最多五个不同的本次 issue/advice 编号，按价值排序；供旧分析兼容使用，提供 tasks 时优先使用任务清单 |
 | readiness | 新版 AI 首页准备度上下文和分项判断，格式如下；旧版分析不提供时仍可保存，但不会自动得到有效分数 |
 
 ## 每项字段
@@ -33,11 +36,19 @@ readiness 的字段为 siteType（enterprise/personal/blog/portfolio/unknown）�
 
 readiness.finding 同时简述当前页面用途及识别依据，例如“博客首页，以栏目、文章摘要和入口导航为主”；用途不明时说明限制。复用此字段保存判断上下文，不新增必填字段，不要求在每个检查项重复。
 
-readiness、priorityIds、textDraft 为兼容性扩展，schemaVersion 继续为 1。输入中多余的模型数字不会用于计分。规范化后的分析可以再次导入，字段与同次证据保留；程序校验格式、引用和有限结构，不能认证语义判断绝对正确。
+headline、overview、tasks、readiness、priorityIds、textDraft 为兼容性扩展，schemaVersion 继续为 1。输入中多余的模型数字不会用于计分。规范化后的分析可以再次导入，字段与同次证据保留；程序校验格式、引用和有限结构，不能认证语义判断绝对正确。
 
 状态 pass 表示当前依据支持该项合理或无需调整，issue 表示已确认需处理的问题，advice 表示结合用途值得完善，unverified 表示证据不足。状态只代表项目评价，不表示已经完成尚未实现的验证。
 
 证据 path 使用 JSON Pointer，必须指向原始 pages、files、checks 或新版 observations 中的实际字段。路径下可以是原始值、配置对象、文本、数组或采集错误。quote 是可选原文摘录，程序会核对其确实出现在所指字段中。未提供 quote 时，仍须读取引用值并说明判断依据。引用空数组可以证明本次未发现声明，不能证明所有渲染内容均不存在该信息。
+
+## 整改任务
+
+每项包括 priority、checkIds、title、finding、impact、action、owner、acceptance。priority 取 fix（优先处理）、verify（核查后处理）、improve（建议改善）、optional（按需完善）。checkIds 引用一至十二条本次 items 中的检查；至少关联一条需处理或建议改善的检查，verify 也可以只关联未验证检查。同一需行动检查只安排一次。
+
+title 写可交办的事，最多 120 字符；finding 写本次观察，impact 写有依据的影响，各最多 600 字符；action 写改法，acceptance 写可复核的完成标准，各最多 800 字符；owner 指出适合执行的角色，最多 80 字符。数组按实际执行顺序填写，首屏取前三项非按需任务。完整逐项检查继续提交，新字段缺失的旧结果可继续打开。
+
+## 示例
 
 下列为单项结构示例。实际 items 需覆盖全部采集项，不要复制示例结论代替判断。
 

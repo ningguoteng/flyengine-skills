@@ -68,7 +68,7 @@ export function computeReadiness(result, analysis) {
   return {
     status: contextReady && dimensions.every(dimension => dimension.score !== null) ? 'ready' : 'pending',
     ruleVersion: 'ai-readiness-homepage-v1',
-    scope: '首页静态与内容准备度，不是实际 AI 收录率、引用概率或网站完整综合分',
+    scope: '首页静态与内容准备度，不是实际 AI 收录率或引用概率',
     dimensions, criteria,
   }
 }

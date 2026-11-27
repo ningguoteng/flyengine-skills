@@ -62,7 +62,7 @@ export function consolidateChecks(observations) {
     group('D-TYPE', '结构化类型与字段适用性', ['D05', 'D06', 'D07', 'D08', 'D14', 'D15'], 'D06', '区分类型选择、条件必填与推荐信息，附草稿不单列问题或通过项。')
     group('D-CONSISTENCY', '结构化内容与实体一致性', ['D09', 'D10', 'D11'], 'D09', '与语法正确是不同判断；指出确有证据的矛盾，不把别名当冲突。')
   }
-  group('T-CONTENT', 'AI 内容导航与采用建议', ['T01-T03', 'T-CONTENT'], 'T-CONTENT', 'llms.txt 是可选补充。缺少不等于 AI 没有入口、不被收录；草稿附在同项，不重复计问题。')
+  group('T-CONTENT', 'AI 内容导航与采用建议', ['T01-T03', 'T-CONTENT'], 'T-CONTENT', 'llms.txt 与 llms-full.txt 都是可选补充。目录与全文文件在同项评价；缺少不扣分、不等于 AI 没有入口或不被收录。全文不强制套目录格式，草稿仍仅针对 llms.txt，不重复计问题。')
   if (remaining.has('P-IMAGES')) {
     group('P-IMAGES', '图片使用与优化建议', ['P-IMAGES', 'U11'], 'P-IMAGES', '替代文本和图片声明作为同一图片使用问题评价，不重复列 alt 项；缺少宽高、现代格式或 lazy 不是缺陷的充分证据。')
   }

@@ -78,8 +78,8 @@ export function contentEvidence(nodes, url, base) {
   }
 }
 
-export function llmsEvidence(response) {
-  const readable = !response.error && response.status === 200 && !/html/iu.test(String(response.headers?.['content-type'] ?? '')) && !/^\s*(?:<!doctype\s+html|<html)/iu.test(response.text)
+export function llmsEvidence(response, kind = 'index') {
+  const readable = !response.error && response.status === 200 && Boolean(response.text.trim()) && !/html/iu.test(String(response.headers?.['content-type'] ?? '')) && !/^\s*(?:<!doctype\s+html|<html)/iu.test(response.text)
   const value = readable ? response.text.slice(0, 30000) : ''
   const lines = value.split(/\r?\n/u)
   const headings = []
@@ -103,16 +103,16 @@ export function llmsEvidence(response) {
       links.push({ line: index + 1, label: match[1], raw: match[2], url, description: match[3].trim().slice(0, 500) })
     }
   }
-  return { ruleVersion: 'llms-content-1', readable, headings, links, excerpt: value.slice(0, 6000), truncated: response.text.length > 30000 || links.length >= 200 || headings.length >= 60, scope: '仅当前根文件与首页对照；不请求链接，不证明内页覆盖、内容真实性或 AI 采用' }
+  return { ruleVersion: 'llms-content-1', kind, status: response.status, error: response.error ?? null, readable, textLength: response.text.length, inspectedLength: value.length, textTruncated: readable && response.text.length > 30000, headings, links, excerpt: value.slice(0, 6000), truncated: response.text.length > 30000 || links.length >= 200 || headings.length >= 60, scope: '仅当前文件已保存的文本与首页对照；正文最多保存 30000 字符，超限仅分析片段；不请求链接，不证明内页覆盖、内容真实性或 AI 采用' }
 }
 
-export function contentChecks(page, llms) {
+export function contentChecks(page, llms, llmsFull) {
   const available = Boolean(page.parsed?.contentEvidence)
   const homepage = '/pages/0/parsed/contentEvidence'
   return [
     ['C-DECISION', '客户决策信息与信任表达', available],
     ['B-ACTION', '咨询与下一步操作路径', available],
     ['G-READINESS', 'AI 内容理解与引用准备', available],
-    ['T-CONTENT', 'AI 内容导航质量与建议', available || llms.readable],
-  ].map(([id, title, ready]) => ({ id, title, pageUrl: page.finalUrl, status: ready ? 'advice' : 'unverified', evidence: { homepage, ...(id === 'T-CONTENT' ? { llms } : {}), scope: '组合评价入口，程序不替模型判断内容质量；先识别页面用途，列表不按文章深度评价；复用已有 C01/C02/B01/G05，避免同因重复建议' }, recommendation: '结合当前页面用途、首页原文和已取证资料判断；现状合理可直接肯定，不推断未读取内页质量，不把缺少证明写成事实错误。' }))
+    ['T-CONTENT', 'AI 内容导航质量与建议', available || llms.readable || Boolean(llmsFull?.readable)],
+  ].map(([id, title, ready]) => ({ id, title, pageUrl: page.finalUrl, status: ready ? 'advice' : 'unverified', evidence: { homepage, ...(id === 'T-CONTENT' ? { llms, ...(llmsFull ? { llmsFull } : {}) } : {}), scope: '组合评价入口，程序不替模型判断内容质量；先识别页面用途，列表不按文章深度评价；复用已有 C01/C02/B01/G05，避免同因重复建议' }, recommendation: '结合当前页面用途、首页原文和已取证资料判断；现状合理可直接肯定，不推断未读取内页质量，不把缺少证明写成事实错误。' }))
 }
