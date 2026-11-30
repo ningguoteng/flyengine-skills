@@ -66,7 +66,7 @@ AI建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工
 
 开站：
 
-- `create_site` — `input` **只传** `{ "industry_id": "<数字>" }`；工具会弹「确认开站」。站点身份与密钥由平台注入，禁止猜测或向用户索取／复述内部编号。
+- `create_site` — `input` **只传** `{ "industry_id": "<数字>" }`；工具会弹「确认开站」。禁止传入 `http_id`、`token`、`mobile`、`account_key`、`ctrl_domain`、`expire_time`、`source`。
 
 ### 调用示例
 
