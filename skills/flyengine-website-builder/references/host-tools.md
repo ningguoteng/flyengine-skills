@@ -5,7 +5,7 @@
 1. `select_website_industry`
 2. `manage_website`（一个工具 + 多个 `operation`）
 
-云建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工具去调。
+AI建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工具去调。
 
 ## `select_website_industry`
 
@@ -33,7 +33,7 @@
 - `list_content` — 内容列表  
 - `get_company_info` — 企业资料  
 - `get_seo` — SEO  
-- `recommend_templates` — 开站后**首选**：按一级行业（二级升一级）推 **≥6** 套，颜色可选，供用户挑选  
+- `recommend_templates` — 开站后**首选**：按一级行业（二级升一级）推 **≥6** 套；颜色仅用户已提偏好时再传。推完弱提示可按色重推，**不要**先问颜色  
 - `list_templates` — 推荐一批都不满意时：省略行业看全池；也可带 `industry_id` 看本一级  
 - `list_friendly_links` / `list_banners` / `list_pictures`  
 - `get_sitemap_status` / `get_sitemap_file` / `get_llms_file`  
