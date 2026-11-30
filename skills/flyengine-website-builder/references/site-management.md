@@ -15,6 +15,24 @@
 | 语言／模型／SKU | `list_languages`／`list_models`／`list_skus` |
 | 域名与站点设置 | `get_site_info`／`update_site_settings`／`bind_domain`／`unbind_domain` |
 
+## 域名与 DNS
+
+两类地址不要混：
+
+| 类型 | 来源 | 对用户怎么说 |
+|------|------|----------------|
+| 控制／预览域名 | `get_site_info` 的 `ctrl_domain`（及同类字段） | **原样告知**，用于平台侧预览；不是客户 DNS 解析目标 |
+| 正式自定义域名 | 用户提供 → `bind_domain`（只传 `domain`） | 绑定前后都要说清 DNS |
+
+**客户域名解析（固定）：**
+
+- 记录类型：**CNAME**（不要说成 A 记录，除非用户问的是 IP——本平台接入不是指 IP）
+- 记录值：`lan.dns.saas.ctrl.net.cn`
+- 主机记录：按用户要绑的主机名（如 `www` 或 `@`／根域，以域名商面板为准）
+
+话术示例：「请把要绑定的域名做 CNAME，指向 `lan.dns.saas.ctrl.net.cn`；解析生效后告诉我域名，我再帮你执行绑定。」  
+禁止：把 `ctrl_domain` 说成「请解析到这里」；禁止声称 MCP 会返回另一套未知解析目标却又编造地址。
+
 ## 写入原则
 
 - 只提交用户明确要求改的字段。  

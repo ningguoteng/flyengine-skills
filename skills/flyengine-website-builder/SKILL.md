@@ -5,7 +5,7 @@ description: >
   查站点状态，或明确提到AI建站／乘风建站时使用。不要用于与建站无关的闲聊；不要编造未返回的站点数据。
 metadata:
   author: flyengine
-  version: "0.2.8"
+  version: "0.2.9"
 ---
 
 # 乘风 AI 建站
@@ -45,3 +45,4 @@ metadata:
 7. **内容字段禁止臆造**：产品／新闻／案例等没有固定字段表。`add_content`／`edit_content` 的 `fields`／`patch` 键名必须来自该 `model_id` 的字段列表（`call_shop_api` → `pmd.shop.content.listfield`，或已有条目 detail 的 `title_en`）。未查到的键不要猜；图集键先建文再 `set_content_images`。
 8. **选模板漏斗**：先 `recommend_templates`（默认 **≥6** 套；按一级行业，开站二级会升一级）给用户挑 → 都不满意再 `list_templates` **全池**。禁止开站后直接甩全池；不要纠结二级机种。**禁止**为颜色单独先追问一轮；用户没提色就直接推。推完用一两句弱提示：可再说主色偏好（蓝／红／绿等）按色重推，或说不满意再看全池。用户明确说了色再带 `color`／`color_id` 重调推荐。
 9. **对用户少提内部编号**：不必主动向用户解释或强调 `http_id`；用户问起可说站点已由平台自动关联。**域名、预览地址、栏目、内容等展示信息须按工具结果原样告知**，不要改写、截断或隐瞒。
+10. **自定义域名 DNS**：用户问「解析到哪里」或准备绑正式域名时，明确告知用 **CNAME** 指到 `lan.dns.saas.ctrl.net.cn`（不是 A 记录、也不是站点 `ctrl_domain`）。`ctrl_domain` 只作平台预览／控制域名，须原样展示；正式对外域名走 `bind_domain`，DNS 目标固定为上述 CNAME。细则见 [站点维护 · 域名](references/site-management.md#域名与-dns)。
