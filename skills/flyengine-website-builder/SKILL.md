@@ -5,7 +5,7 @@ description: >
   查站点状态，或明确提到AI建站／乘风建站时使用。不要用于与建站无关的闲聊；不要编造未返回的站点数据。
 metadata:
   author: flyengine
-  version: "0.2.9"
+  version: "0.3.0"
 ---
 
 # 乘风 AI 建站
@@ -29,8 +29,8 @@ metadata:
 在用户意图涉及下列任一情况时启用并按剧本执行：
 
 - 开通、新建、初始化AI建站网站
-- 推荐／应用模板
-- 查询或管理已开通站点（栏目、内容、企业资料、SEO、域名、友链、Banner、表单等）
+- 推荐／应用模板；更换站点配色（不换模板）
+- 查询或管理已开通站点（栏目、内容、企业资料、SEO、域名、配色、友链、Banner、表单等）
 
 若当前会话**没有**上述工具，只可帮用户整理需求与文案，并说明无法执行操作（可能未安装本技能、权益未开通或已过期）。
 
@@ -44,5 +44,6 @@ metadata:
 6. **图片字段**：单图可用 URL；**图集必须用 `set_content_images`**（不要对 `img_urls`／`thumb` 直接 `edit_content` 塞 CDN URL 或裸字符串）。
 7. **内容字段禁止臆造**：产品／新闻／案例等没有固定字段表。`add_content`／`edit_content` 的 `fields`／`patch` 键名必须来自该 `model_id` 的字段列表（`call_shop_api` → `pmd.shop.content.listfield`，或已有条目 detail 的 `title_en`）。未查到的键不要猜；图集键先建文再 `set_content_images`。
 8. **选模板漏斗**：先 `recommend_templates`（默认 **≥6** 套；按一级行业，开站二级会升一级）给用户挑 → 都不满意再 `list_templates` **全池**。禁止开站后直接甩全池；不要纠结二级机种。**禁止**为颜色单独先追问一轮；用户没提色就直接推。推完用一两句弱提示：可再说主色偏好（蓝／红／绿等）按色重推，或说不满意再看全池。用户明确说了色再带 `color`／`color_id` 重调推荐。
-9. **对用户少提内部编号**：不必主动向用户解释或强调 `http_id`；用户问起可说站点已由平台自动关联。**域名、预览地址、栏目、内容等展示信息须按工具结果原样告知**，不要改写、截断或隐瞒。
-10. **自定义域名 DNS**：用户问「解析到哪里」或准备绑正式域名时，明确告知用 **CNAME** 指到 `lan.dns.saas.ctrl.net.cn`（不是 A 记录、也不是站点 `ctrl_domain`）。`ctrl_domain` 只作平台预览／控制域名，须原样展示；正式对外域名走 `bind_domain`，DNS 目标固定为上述 CNAME。细则见 [站点维护 · 域名](references/site-management.md#域名与-dns)。
+9. **换配色（已有模板后）**：用户要换色／换主色／看配色时，用 `list_colors` → 将返回的 **`html` 原样展示**（色卡）→ 用户选定后 `select_color(color_id)`。这是**换配色方案**，不换模板结构；不要用 `apply_template` 冒充换色。细则与模板见 [站点维护 · 配色](references/site-management.md#换配色)／[色卡模板](references/color-swatch-template.html)。
+10. **对用户少提内部编号**：不必主动向用户解释或强调 `http_id`；用户问起可说站点已由平台自动关联。**域名、预览地址、栏目、内容等展示信息须按工具结果原样告知**，不要改写、截断或隐瞒。
+11. **自定义域名 DNS**：用户问「解析到哪里」或准备绑正式域名时，明确告知用 **CNAME** 指到 `lan.dns.saas.ctrl.net.cn`（不是 A 记录、也不是站点 `ctrl_domain`）。`ctrl_domain` 只作平台预览／控制域名，须原样展示；正式对外域名走 `bind_domain`，DNS 目标固定为上述 CNAME。细则见 [站点维护 · 域名](references/site-management.md#域名与-dns)。

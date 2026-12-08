@@ -10,10 +10,22 @@
 | 栏目 | `list_nav`／`get_nav`／`add_nav`／`edit_nav`／`delete_nav`／`sort_nav`／`set_nav_style` |
 | 内容 | `list_nav`／`list_content` → **先 listfield 认字段** → `add_content`／`edit_content`／`delete_content`；图集再 `set_content_images` |
 | 模板 | `recommend_templates`／`list_templates`／`apply_template`／`get_job` |
+| 配色 | `list_colors` → 展示返回的 `html` → `select_color(color_id)`（不换模板） |
 | Sitemap／llms | `get_sitemap_*`／`create_sitemap`／`get_llms_file`／`put_llms_file` |
 | 表单 | `list_forms`／`get_form` |
 | 语言／模型／SKU | `list_languages`／`list_models`／`list_skus` |
 | 域名与站点设置 | `get_site_info`／`update_site_settings`／`bind_domain`／`unbind_domain` |
+
+## 换配色
+
+用户说「换个颜色」「改成金色」「有哪些配色」等——是**换配色方案**，不是换模板：
+
+1. `manage_website` → `operation=list_colors`（`input` 可空）。  
+2. 将返回 JSON 里的 **`html` 字段原样作为 HTML 发给用户**（色卡网格）；不要只念方案名而不出色块。也可对照 [color-swatch-template.html](color-swatch-template.html) 自行按 `items[]` 拼同一结构，但优先直接用 `html`。  
+3. 用户点选或回复方案编号后：`operation=select_color`，`input: { "color_id": "<编号>" }`。  
+4. 成功后简短告知已更换配色；禁止用 `apply_template` 代替换色。
+
+`list_colors` 还会带 `current_color_id`、`items`（含 `color_id`／`name`／`color`／`swatches`）；禁止臆造色值。
 
 ## 域名与 DNS
 

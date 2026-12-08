@@ -35,6 +35,7 @@ AI建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工
 - `get_seo` — SEO  
 - `recommend_templates` — 开站后**首选**：按一级行业（二级升一级）推 **≥6** 套；颜色仅用户已提偏好时再传。推完弱提示可按色重推，**不要**先问颜色  
 - `list_templates` — 推荐一批都不满意时：省略行业看全池；也可带 `industry_id` 看本一级  
+- `list_colors` — 当前站点可用配色；返回含 `html` 色卡，须原样展示；选定后用 `select_color`  
 - `list_friendly_links` / `list_banners` / `list_pictures`  
 - `get_sitemap_status` / `get_sitemap_file` / `get_llms_file`  
 - `list_forms` / `get_form`  
@@ -54,6 +55,7 @@ AI建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工
   - 细则见 [站点维护 · 图片字段](site-management.md#图片字段怎么写)。  
 - `add_nav`／`edit_nav`／`delete_nav`／`sort_nav`／`set_nav_style`  
 - `apply_template` — `template_id`；确认后异步，用 `get_job` 跟踪  
+- `select_color` — `color_id`（来自 `list_colors`）；只换配色不换模板  
 - `update_site_settings`／`bind_domain`（只传 `domain`）／`unbind_domain`  
 - `create_sitemap`／`put_llms_file`  
 

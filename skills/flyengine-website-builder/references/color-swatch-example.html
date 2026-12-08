@@ -1,0 +1,73 @@
+<!-- 填好的示例（假数据，仅看版式；正式以 list_colors 为准） -->
+<style>
+  .fe-color-pick { font-family: system-ui, sans-serif; max-width: 720px; }
+  .fe-color-pick h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+  .fe-color-pick .hint { margin: 0 0 16px; font-size: 13px; color: #666; }
+  .fe-color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .fe-color-card {
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 12px;
+    background: #fff;
+  }
+  .fe-color-card .swatches { display: flex; gap: 6px; margin-bottom: 8px; }
+  .fe-color-card .dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,.08);
+    flex: 0 0 auto;
+  }
+  .fe-color-card .name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+  .fe-color-card .id { font-size: 12px; color: #888; margin-top: 4px; }
+</style>
+
+<div class="fe-color-pick">
+  <h3>可选配色</h3>
+  <p class="hint">点选或直接回复方案编号。选定后保持当前模板，只更换配色。</p>
+  <div class="fe-color-grid">
+
+    <div class="fe-color-card" data-color-id="1">
+      <div class="swatches">
+        <i class="dot" style="background:#0baea6"></i>
+        <i class="dot" style="background:#0e423f"></i>
+        <i class="dot" style="background:rgba(11,174,166,.6)"></i>
+      </div>
+      <div class="name">青绿</div>
+      <div class="id">方案 1</div>
+    </div>
+
+    <div class="fe-color-card" data-color-id="14">
+      <div class="swatches">
+        <i class="dot" style="background:#f5c542"></i>
+        <i class="dot" style="background:#8a6a12"></i>
+        <i class="dot" style="background:rgba(245,197,66,.6)"></i>
+      </div>
+      <div class="name">亮黄</div>
+      <div class="id">方案 14</div>
+    </div>
+
+    <div class="fe-color-card" data-color-id="8">
+      <div class="swatches">
+        <i class="dot" style="background:#e23b3b"></i>
+        <i class="dot" style="background:#5c1414"></i>
+        <i class="dot" style="background:rgba(226,59,59,.6)"></i>
+      </div>
+      <div class="name">正红</div>
+      <div class="id">方案 8</div>
+    </div>
+
+    <div class="fe-color-card" data-color-id="10">
+      <div class="swatches">
+        <i class="dot" style="background:#111111"></i>
+        <i class="dot" style="background:#d4a017"></i>
+        <i class="dot" style="background:rgba(212,160,23,.6)"></i>
+      </div>
+      <div class="name">黑金</div>
+      <div class="id">方案 10</div>
+    </div>
+
+  </div>
+</div>
