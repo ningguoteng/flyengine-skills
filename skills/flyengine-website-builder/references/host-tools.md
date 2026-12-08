@@ -49,8 +49,8 @@ AI建站 MCP 上游还有更多 method；宿主未做成短名的，才用元工
 - `resolve_write_target` → `edit_content`／`add_content`／`delete_content`  
   - `add_content`：`model_id`＋`nav_id`＋`fields`（至少 `title`）。**字段名以 listfield／已有 detail 为准，禁止臆造。**  
   - 新建含图：先 `add_content` 拿 `table_id`，再 `set_content_images`。  
-- `set_content_images` — 写产品／案例／`thumb`／核心优势等图集（`field_key` + `images[]`）；外链会上传到站点  
-- `upload_site_image` — 仅上传外链到素材库  
+- `set_content_images` — 写产品／案例／`thumb`／核心优势等图集（`field_key` + `images[]`）；外链或对话 `sha256:` 均可，宿主会上传到站点  
+- `upload_site_image` — 上传到站点素材库；`image_url` 可为公网 URL 或对话 `sha256:`  
 - `add_content_desc` — 仅建 desc（`url` 必须是站点 path）  
   - 细则见 [站点维护 · 图片字段](site-management.md#图片字段怎么写)。  
 - `add_nav`／`edit_nav`／`delete_nav`／`sort_nav`／`set_nav_style`  

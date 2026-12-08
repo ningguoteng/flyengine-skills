@@ -50,6 +50,7 @@
 - 只提交用户明确要求改的字段。  
 - 删栏目、解绑域名、覆盖模板等：先说清对象与影响，再调需确认的接口。  
 - 成功后根据返回说明结果；关键变更可再读一次核对。  
+- 一轮「做官网／大改内容」收尾时：再 `get_site_info`，把预览地址（`ctrl_domain` 等）单独告诉用户，勿只汇报改了什么。  
 - 宿主未提供的能力：整理文案／结构给用户，并说明当前会话做不了该项。
 
 ## 新建／改产品（及任意内容）字段怎么认
@@ -73,9 +74,10 @@
 
 | 类型 | 正确写法 | 错误写法 |
 |------|----------|----------|
-| 单图（logo、栏目标图、关于我们大图等） | 字符串 URL，或 `upload_site_image` 后的 path／thumb | — |
-| 图集／多图／配图位（产品图、案例图、`thumb`、核心优势格图等） | **优先** `set_content_images`：`field_key` 用 listfield 的 `title_en` + `images[]`（外链会上传到站点 `/Uploads`） | `edit_content`／`add_content` 直接塞 CDN URL；嵌套键 `img_urls[0]…`；把外链当普通字符串写 `thumb` |
+| 单图（logo、栏目标图、关于我们大图等） | 字符串 URL，或 `upload_site_image` 后的 path／thumb；对话附图可把 `sha256:` 传给 `upload_site_image` 的 `image_url` | — |
+| 图集／多图／配图位（产品图、案例图、`thumb`、核心优势格图等） | **优先** `set_content_images`：`field_key` 用 listfield 的 `title_en` + `images[]`（外链／对话 `sha256:` 均可，宿主会上传到站点 `/Uploads`） | `edit_content`／`add_content` 直接塞 CDN URL；嵌套键 `img_urls[0]…`；把外链当普通字符串写 `thumb` |
 | 需要拆步时 | `upload_site_image` → `add_content_desc` → `edit_content` 写 desc id 逗号串 | 跳过 adddesc |
+| 用户刚在对话里上传的图 | `image_url`／`images[]` 填模型看到的 `sha256:…`；**禁止**把整图 base64 写入工具参数 | 把 `sha256:` 误当成公网 URL，或要求用户再贴外链 |
 
 推荐（产品／案例图集）：
 

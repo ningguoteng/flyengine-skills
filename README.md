@@ -4,7 +4,7 @@
 
 ## 当前技能
 
-- [AI建站](skills/flyengine-website-builder/SKILL.md)：版本 0.3.0。指导开站、模板、换配色与站点维护；对齐宿主 `select_website_industry`／`manage_website`；禁止用生图冒充模板预览。发布 ZIP 后需在运营后台更新技能包，用户端更新／重装后生效。
+- [AI建站](skills/flyengine-website-builder/SKILL.md)：版本 0.3.2。指导开站、模板、换配色与站点维护；收工须告知预览地址；对话附图可用 `sha256:` 上传到站点；对齐宿主 `select_website_industry`／`manage_website`；禁止用生图冒充模板预览。发布 ZIP 后需在运营后台更新技能包，用户端更新／重装后生效。
 - [AI 网站测评](skills/flyengine-website-audit/SKILL.md)：第一版首页测评，版本 0.10.1。采集真实数据，由宿主模型分析后生成固定 HTML 报告。当前版本为本地执行版，浏览器授权和服务端受保护测评入口尚未接入。
 
 ## 目录和发布
