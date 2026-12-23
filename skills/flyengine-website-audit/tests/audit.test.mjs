@@ -11,7 +11,7 @@ import { createRequire } from 'node:module'
 import { gzipSync } from 'node:zlib'
 import { fetchDocument, isPublicAddress, normalizeUrl } from '../src/http.mjs'
 import { gradeForScore, scorePresentation, SCORE_DIMENSIONS } from '../src/scoring-display.mjs'
-import { validateAnalysis, reportChecks } from '../src/analysis.mjs'
+import { evidenceAt, validateAnalysis, reportChecks } from '../src/analysis.mjs'
 import { inspectJsonLd, jsonLdChecks } from '../src/jsonld.mjs'
 import { parseRobots, evaluateRobots, robotsChecks } from '../src/robots.mjs'
 import { indexDirectives, canonicalDeclarations, sitemapEntries } from '../src/search-checks.mjs'
@@ -21,6 +21,7 @@ import { contentEvidence, llmsEvidence } from '../src/content.mjs'
 import { computeReadiness, READINESS_RULES } from '../src/readiness.mjs'
 import { consolidateChecks } from '../src/consolidate.mjs'
 import { experienceFacts, experienceChecks } from '../src/experience.mjs'
+import { buildAnalysisBrief } from '../src/brief.mjs'
 import { renderReport } from '../src/report.mjs'
 
 test('Website report preserves all statuses, handles missing scores and empty reports', async () => {
@@ -95,6 +96,10 @@ test('image use consolidates alt evidence without restoring attribute-only defec
   assert.equal(checks.filter(check => check.id === 'P-IMAGES').length, 1)
   assert.ok(!checks.some(check => ['U11', 'P13-DECLARED', 'P11-DECLARED'].includes(check.id)))
   assert.equal(checks.find(check => check.id === 'U01').evidence.layout.documentUtf8Bytes, 1024)
+  const merged = checks.find(check => check.id === 'P-IMAGES')
+  assert.equal(merged.evidence.components.length, 2)
+  assert.ok(merged.evidence.components.every(component => !('evidence' in component)))
+  assert.ok(merged.evidence.components.some(component => component.id === 'U11' && component.evidencePath === '/observations/1/evidence'))
   assert.deepEqual(source, original)
 })
 
@@ -205,6 +210,100 @@ test('static label association respects explicit for and reports inventory limit
   assert.equal(facts.counts.images, 401)
   assert.equal(facts.imagesTruncated, true)
   assert.ok(staticChecks({ finalUrl: 'https://example.com/', error: 'timeout' }).every(check => check.status === 'unverified'))
+})
+
+test('static checks keep only their own evidence slice and preserve full facts at the parsed path', () => {
+  const facts = {
+    ruleVersion: 'static-homepage-1',
+    homepage: 'https://example.com/',
+    scope: '仅原始 HTML 静态声明',
+    viewport: [{ raw: 'width=device-width', parts: [{ name: 'width', value: 'device-width' }] }],
+    language: { lang: 'zh-CN', declared: true, dir: '', alternates: [], alternatesTruncated: false },
+    sharing: [{ key: 'og:title', content: '示例企业' }],
+    counts: { images: 2, controls: 1 },
+    images: [{ index: 0, altPresent: true, alt: '产品图' }, { index: 1, altPresent: false, alt: '' }],
+    imagesTruncated: false,
+    controls: [{ index: 0, tag: 'input', labels: ['邮箱'] }],
+    controlsTruncated: false,
+  }
+  const checks = staticChecks({ finalUrl: 'https://example.com/', parsed: { staticFacts: facts } })
+  assert.deepEqual(checks.map(check => check.id), ['U01', 'E17-LANG', 'U11', 'U10'])
+  const byId = new Map(checks.map(check => [check.id, check]))
+  assert.deepEqual(byId.get('U01').evidence.viewport, facts.viewport)
+  assert.equal(byId.get('U01').evidence.images, undefined)
+  assert.equal(byId.get('U01').evidence.controls, undefined)
+  assert.deepEqual(byId.get('E17-LANG').evidence.language, facts.language)
+  assert.equal(byId.get('U11').evidence.imagesPath, '/pages/0/parsed/staticFacts/images')
+  assert.equal(byId.get('U11').evidence.images, undefined)
+  assert.equal(byId.get('U11').evidence.total, 2)
+  assert.deepEqual(byId.get('U10').evidence.controls, facts.controls)
+  assert.equal(byId.get('U10').evidence.images, undefined)
+  assert.ok(checks.every(check => check.evidence.scope === facts.scope && check.evidence.homepage === facts.homepage))
+})
+
+test('analysis brief covers every check, points to source evidence and bounds large inventories', () => {
+  const images = Array.from({ length: 400 }, (_, index) => ({
+    index, src: `/image-${index}.jpg`, url: `https://example.com/image-${index}.jpg`,
+    altPresent: index % 2 === 0, alt: index % 2 === 0 ? '' : `图片 ${index}`, role: '', ariaHidden: '', ariaLabel: '',
+    title: '', width: '100', height: '100', style: '', loading: 'lazy', decoding: '', fetchPriority: '',
+    pictureSources: [], container: null,
+  }))
+  const controls = Array.from({ length: 3 }, (_, index) => ({ index, tag: 'input', type: 'text', labels: [], ariaLabel: '', labelledBy: [], text: '', placeholder: '', required: false, disabled: false }))
+  const result = {
+    schemaVersion: 1,
+    id: 'brief-test',
+    toolVersion: '0.14.0',
+    presentationVersion: 'consolidated-v1',
+    inputUrl: 'https://example.com/',
+    startedAt: '2026-12-23T00:00:00.000Z',
+    finishedAt: '2026-12-23T00:00:01.000Z',
+    counts: { pass: 1, issue: 0, advice: 1, unverified: 0 },
+    coverage: { mode: '原始 HTML 基础检测', unavailable: [] },
+    pages: [{
+      requestedUrl: 'https://example.com/', finalUrl: 'https://example.com/', status: 200, headers: { 'content-security-policy': "default-src 'self'" },
+      tls: { validTo: '2027-01-01' }, cookies: [], redirects: [], parsed: {
+        title: '示例企业', descriptions: ['示例简介'], keywords: ['示例'], robots: [], crawlerRobots: [],
+        headings: Array.from({ length: 100 }, (_, index) => ({ level: index === 0 ? 1 : 2, text: `标题 ${index}` })),
+        canonicals: [], links: Array.from({ length: 300 }, (_, index) => ({ url: `https://example.com/p/${index}`, text: `链接 ${index}` })), linksTruncated: true,
+        jsonLd: [{ index: 0, validJson: true, types: ['Organization'], data: { '@type': 'Organization' } }],
+        insecureResources: [], forms: [], securityForms: [], securityFormsTruncated: false,
+        staticFacts: { ruleVersion: 'static-homepage-1', homepage: 'https://example.com/', viewport: [], language: { lang: 'zh-CN' }, sharing: [], counts: { images: 400, controls: 3 }, images, imagesTruncated: false, controls, controlsTruncated: false, scope: '静态声明' },
+        contentEvidence: {
+          ruleVersion: 'homepage-content-1', regions: [{ tag: 'main', text: '正文摘要' }], paragraphs: Array.from({ length: 160 }, (_, index) => ({ tag: 'p', text: `段落 ${index}` })),
+          links: [{ tag: 'a', kind: 'email', target: 'mailto:help@example.com', label: '邮箱' }], buttons: [{ tag: 'button', label: '咨询' }], limits: {}, scope: '静态内容',
+        },
+        experienceFacts: { ruleVersion: 'experience-static-1', documentUtf8Bytes: 1000, counts: { scriptDeclarations: 1, stylesheetDeclarations: 1 }, scripts: [{ index: 0, src: '/app.js', parserBlockingCandidate: true }], stylesheets: [{ index: 0, href: '/app.css' }], inlineLayout: [], truncated: {}, scope: '静态资源' },
+        text: '示例企业首页正文', textTruncated: false,
+      },
+    }],
+    files: { robots: { status: 200, text: 'User-agent: *\nAllow: /', textTruncated: false }, sitemap: { status: 404, text: '', error: null } },
+    checks: [
+      { id: 'A02', title: '页面响应状态', status: 'pass', pageUrl: 'https://example.com/', evidence: { status: 200 } },
+      { id: 'P-IMAGES', title: '图片使用与优化建议', status: 'advice', pageUrl: 'https://example.com/', sourceIds: ['P-IMAGES', 'U11'], evidence: { images, components: [{ id: 'P-IMAGES', status: 'advice', evidence: { images } }, { id: 'U11', status: 'advice', evidence: { images } }] } },
+    ],
+    observations: [
+      { id: 'A02', title: '页面响应状态', status: 'pass', pageUrl: 'https://example.com/' },
+      { id: 'P-IMAGES', title: '图片使用与优化建议', status: 'advice', pageUrl: 'https://example.com/' },
+      { id: 'U11', title: '图片替代文本', status: 'advice', pageUrl: 'https://example.com/' },
+    ],
+  }
+  const brief = buildAnalysisBrief(result)
+  assert.deepEqual(brief.checkIds, ['A02', 'P-IMAGES'])
+  assert.equal(brief.checks[1].evidencePath, '/checks/1/evidence')
+  assert.ok(brief.checks[1].sourceEvidencePaths.includes('/observations/2/evidence'))
+  for (const check of brief.checks) assert.ok(evidenceAt(result, check.evidencePath))
+  assert.ok(brief.checks[1].evidence.components.every(component => !('evidence' in component)))
+  assert.equal(brief.page.parsed.staticFacts.images.total, 400)
+  assert.equal(brief.page.parsed.staticFacts.images.sample.length, 3)
+  assert.equal(brief.page.parsed.staticFacts.images.altMissingInSampled, 200)
+  assert.equal(brief.page.parsed.staticFacts.images.altEmptyInSampled, 200)
+  assert.equal(brief.page.parsed.contentEvidence.paragraphs.length, 24)
+  assert.equal(brief.page.parsed.contentEvidence.links.length, 1)
+  assert.equal(brief.page.parsed.headings.length, 35)
+  assert.equal(brief.page.parsed.links.sample.length, 10)
+  assert.ok(brief.files.robots.text.length <= 2001)
+  assert.deepEqual(brief.optionalContentChecks, ['C01', 'C02', 'B01', 'G05'])
+  assert.ok(JSON.stringify(brief).length < 200000)
 })
 
 test('security headers distinguish HSTS disablement, malformed values, CSP report-only and referrer fallback', () => {
@@ -611,6 +710,76 @@ async function fixture(context, handler) {
   }))
   return `http://127.0.0.1:${server.address().port}`
 }
+
+test('CLI writes a bounded brief, creates a complete analysis skeleton and validates it separately', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'website-brief-cli-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const result = {
+    schemaVersion: 1,
+    id: 'cli-brief-test',
+    toolVersion: 'test',
+    presentationVersion: 'consolidated-v1',
+    inputUrl: 'https://example.com/',
+    startedAt: '2026-12-23T00:00:00.000Z',
+    finishedAt: '2026-12-23T00:00:01.000Z',
+    counts: { pass: 1, issue: 0, advice: 0, unverified: 0 },
+    coverage: { mode: '原始 HTML 基础检测' },
+    pages: [{
+      requestedUrl: 'https://example.com/', finalUrl: 'https://example.com/', status: 200, headers: {}, cookies: [], redirects: [],
+      parsed: { title: '示例企业', descriptions: [], keywords: [], robots: [], crawlerRobots: [], headings: [], canonicals: [], links: [], jsonLd: [], insecureResources: [], forms: [], securityForms: [], text: '示例正文' },
+    }],
+    files: { robots: { status: 200, text: 'User-agent: *\nAllow: /' } },
+    checks: [{ id: 'A02', title: '页面响应状态', status: 'pass', pageUrl: 'https://example.com/', evidence: { status: 200 } }],
+    observations: [{ id: 'A02', title: '页面响应状态', status: 'pass', pageUrl: 'https://example.com/', evidence: { status: 200 } }],
+  }
+  const resultPath = join(directory, 'result.json')
+  await writeFile(resultPath, JSON.stringify(result))
+  const briefReceipt = JSON.parse((await execute(process.execPath, [cli, 'brief', resultPath])).stdout)
+  assert.equal(briefReceipt.briefPath, join(directory, 'analysis-brief.json'))
+  const brief = JSON.parse(await readFile(briefReceipt.briefPath, 'utf8'))
+  assert.deepEqual(brief.checkIds, ['A02'])
+  assert.equal(brief.checks[0].evidencePath, '/checks/0/evidence')
+  assert.ok(brief.notes.some(note => note.includes('不要通读完整 result.json')))
+
+  const evidencePath = join(directory, 'evidence-check.json')
+  const evidenceReceipt = JSON.parse((await execute(process.execPath, [cli, 'evidence', resultPath, '/checks/0/evidence', '--output', evidencePath])).stdout)
+  assert.equal(evidenceReceipt.pointer, '/checks/0/evidence')
+  assert.equal(evidenceReceipt.evidencePath, evidencePath)
+  assert.deepEqual(JSON.parse(await readFile(evidencePath, 'utf8')), { status: 200 })
+  let invalidEvidence
+  try {
+    await execute(process.execPath, [cli, 'evidence', resultPath, '/pages/0/missing'])
+  } catch (error) {
+    invalidEvidence = error.stderr
+  }
+  assert.ok(invalidEvidence.includes('证据路径不存在'))
+
+  const analysisPath = join(directory, 'analysis.json')
+  const initReceipt = JSON.parse((await execute(process.execPath, [cli, 'init-analysis', resultPath, analysisPath])).stdout)
+  assert.deepEqual(initReceipt.checkIds, ['A02'])
+  const skeleton = JSON.parse(await readFile(analysisPath, 'utf8'))
+  assert.equal(skeleton.resultId, result.id)
+  assert.equal(skeleton.summary, '')
+  assert.deepEqual(skeleton.items.map(item => item.checkId), ['A02'])
+  assert.deepEqual(skeleton.items[0].evidence, [{ path: '/checks/0/evidence' }])
+
+  let invalid
+  try {
+    await execute(process.execPath, [cli, 'validate', resultPath, analysisPath])
+  } catch (error) {
+    invalid = JSON.parse(error.stdout)
+  }
+  assert.equal(invalid.valid, false)
+  assert.ok(invalid.error.includes('summary'))
+
+  skeleton.summary = '本次为程序链路测试。'
+  skeleton.items[0].finding = '页面返回正常响应。'
+  await writeFile(analysisPath, JSON.stringify(skeleton))
+  const validReceipt = JSON.parse((await execute(process.execPath, [cli, 'validate', resultPath, analysisPath])).stdout)
+  assert.equal(validReceipt.valid, true)
+  assert.equal(validReceipt.items, 1)
+  assert.equal(validReceipt.aiScoreStatus, 'pending')
+})
 
 test('rejects private and reserved targets, including IPv4-mapped IPv6', async () => {
   for (const address of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '::1', '::ffff:8.8.8.8', '2001:db8::1', 'fc00::1']) {

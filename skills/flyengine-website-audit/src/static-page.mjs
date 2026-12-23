@@ -129,9 +129,42 @@ export function staticChecks(page) {
     ['U01', '移动端适配声明'], ['E17-LANG', '首页语言声明'],
     ['U11', '图片替代文本'], ['U10', '表单标签与控件名称线索'],
   ]
-  return ids.map(([id, title]) => ({
-    id, title, pageUrl: page.finalUrl, status: facts ? 'advice' : 'unverified',
-    evidence: facts ?? { error: page.error ?? '未取得可解析首页' },
-    recommendation: '结合实际声明及页面用途分析；空 alt、缺少可选标签或静态尺寸不自动判错，布局、资源与交互效果尚未验证。',
-  }))
+  return ids.map(([id, title]) => {
+    let evidence
+    if (!facts) {
+      evidence = { error: page.error ?? '未取得可解析首页' }
+    } else {
+      const base = {
+        ruleVersion: facts.ruleVersion,
+        homepage: facts.homepage,
+        scope: facts.scope,
+      }
+      if (id === 'U01') {
+        evidence = { ...base, viewport: facts.viewport, counts: facts.counts }
+      } else if (id === 'E17-LANG') {
+        evidence = { ...base, language: facts.language }
+      } else if (id === 'U11') {
+        evidence = {
+          ...base,
+          imagesPath: '/pages/0/parsed/staticFacts/images',
+          total: facts.counts?.images ?? null,
+          sampled: facts.images?.length ?? 0,
+          truncated: facts.imagesTruncated === true,
+        }
+      } else {
+        evidence = {
+          ...base,
+          controls: facts.controls,
+          total: facts.counts?.controls ?? null,
+          sampled: facts.controls?.length ?? 0,
+          truncated: facts.controlsTruncated === true,
+        }
+      }
+    }
+    return {
+      id, title, pageUrl: page.finalUrl, status: facts ? 'advice' : 'unverified',
+      evidence,
+      recommendation: '结合实际声明及页面用途分析；空 alt、缺少可选标签或静态尺寸不自动判错，布局、资源与交互效果尚未验证。',
+    }
+  })
 }

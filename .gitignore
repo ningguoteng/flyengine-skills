@@ -1,6 +1,7 @@
 node_modules/
 .artifact-work/
 website-audits/
+.workbuddy/
 .env
 .env.*
 !.env.example

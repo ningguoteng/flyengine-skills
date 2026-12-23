@@ -2,6 +2,7 @@ const RETIRED = new Set(['E18', 'P13-DECLARED', 'P11-DECLARED'])
 
 export function consolidateChecks(observations) {
   const remaining = new Map(observations.filter(check => !RETIRED.has(check.id)).map(check => [check.id, check]))
+  const observationIndex = new Map(observations.map((check, index) => [check.id, index]))
   const result = []
 
   function group(id, title, ids, preferred = ids[0], note = '') {
@@ -19,7 +20,18 @@ export function consolidateChecks(observations) {
     const combined = {
       id, title, status, pageUrl: anchor.pageUrl,
       sourceIds: parts.map(check => check.id),
-      evidence: { ...(anchor.evidence && typeof anchor.evidence === 'object' && !Array.isArray(anchor.evidence) ? anchor.evidence : {}), components: parts, note },
+      evidence: {
+        ...(anchor.evidence && typeof anchor.evidence === 'object' && !Array.isArray(anchor.evidence) ? anchor.evidence : {}),
+        // 来源检查只保留定位信息，完整证据仍保存在 observations 原路径，避免整份重复复制。
+        components: parts.map(part => ({
+          id: part.id,
+          title: part.title,
+          status: part.status,
+          pageUrl: part.pageUrl,
+          evidencePath: observationIndex.has(part.id) ? `/observations/${observationIndex.get(part.id)}/evidence` : null,
+        })),
+        note,
+      },
       recommendation: '根据实际证据形成一条有价值的评价，合并同因建议；未执行的子检查仅说明范围，不当作独立问题。',
     }
     result.push(combined)

@@ -5,7 +5,7 @@
 ## 数据与分析边界
 
 - `observations` 保存采集过程的原始观察，供追问、证据和固定评分使用，不是用户必须逐条阅读的检查清单。
-- `checks` 才是本次应分析和展示的项目。合并项 sourceIds 标出来源，evidence.components 保存各来源值及范围。旧记录中的初步状态和固定建议不等于模型最终结论。
+- `checks` 才是本次应分析和展示的项目。合并项 sourceIds 标出来源，evidence.components 保存各来源编号、标题、状态和证据路径；完整来源证据保留在 observations 或 pages/files 原路径。旧记录中的初步状态和固定建议不等于模型最终结论。
 - 模型只覆盖 checks 中的编号，不能把 observations 再展开成一串独立缺陷，不能追加旧 C01/C02/B01/G05 重复评价。旧版本结果仍按旧契约读取，不强制重写。
 - 新结果 `presentationVersion=consolidated-v1`，证据引用可以指向 observations，也可以引用 checks/pages/files。统计、优先建议与报告都使用合并后的同一份结果，评分仍按固定准则，不按结果项数量算分。
 

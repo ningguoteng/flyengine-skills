@@ -129,20 +129,32 @@ export function validateAnalysis(result, input) {
     }
     const statusById = new Map(items.map(item => [item.checkId, item.status]))
     const used = new Set()
-    normalized.tasks = input.tasks.map(task => {
+    normalized.tasks = input.tasks.map((task, taskIndex) => {
+      const taskLabel = `第 ${taskIndex + 1} 个整改任务`
       if (!task || !['fix', 'verify', 'improve', 'optional'].includes(task.priority)) {
-        throw new Error('整改任务需要有效优先级')
+        throw new Error(`${taskLabel}需要有效优先级`)
       }
-      if (!Array.isArray(task.checkIds) || !task.checkIds.length || task.checkIds.length > 12
-        || task.checkIds.some(id => !statusById.has(id)) || new Set(task.checkIds).size !== task.checkIds.length) {
-        throw new Error('整改任务需要引用本次一至十二条不同的检查')
+      if (!Array.isArray(task.checkIds) || !task.checkIds.length || task.checkIds.length > 12) {
+        throw new Error(`${taskLabel}需要引用本次一至十二条不同的检查`)
+      }
+      const unknown = task.checkIds.filter(id => !statusById.has(id))
+      if (unknown.length) {
+        throw new Error(`${taskLabel}引用本次未分析的检查 ${unknown.join(', ')}`)
+      }
+      const duplicated = task.checkIds.filter((id, index) => task.checkIds.indexOf(id) !== index)
+      if (duplicated.length) {
+        throw new Error(`${taskLabel}引用了重复的检查 ${[...new Set(duplicated)].join(', ')}`)
       }
       const actionable = task.checkIds.filter(id => ['issue', 'advice'].includes(statusById.get(id)))
       const relevant = task.priority === 'verify'
         ? task.checkIds.filter(id => statusById.get(id) !== 'pass')
         : actionable
-      if (!relevant.length || relevant.some(id => used.has(id))) {
-        throw new Error('整改任务需要有可处理或待核查的检查，同一事项不得重复交办')
+      if (!relevant.length) {
+        throw new Error(`${taskLabel}没有可处理或待核查的检查（${task.checkIds.join(', ')} 当前为 pass；verify 需要非 pass）`)
+      }
+      const reused = relevant.filter(id => used.has(id))
+      if (reused.length) {
+        throw new Error(`${taskLabel}重复交办 ${reused.join(', ')}；同一检查只能出现在一个任务中`)
       }
       relevant.forEach(id => used.add(id))
       return {

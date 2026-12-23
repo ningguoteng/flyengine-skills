@@ -10,7 +10,7 @@ import { llmsEvidence, contentChecks } from './content.mjs'
 import { consolidateChecks } from './consolidate.mjs'
 import { experienceChecks } from './experience.mjs'
 
-export const VERSION = '0.13.0'
+export const VERSION = '0.14.0'
 export const UNAVAILABLE = [
   '浏览器渲染、电脑与手机截图、遮挡与移动适配',
   'Core Web Vitals 与真实用户性能数据',
